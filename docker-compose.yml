@@ -1,0 +1,54 @@
+
+services:
+
+  # PostgreSQL Database
+  database:
+    image: postgres:16-alpine
+    container_name: cloudops-database
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cloudops
+      POSTGRES_USER: cloudops
+      POSTGRES_PASSWORD: cloudops123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cloudops -d cloudops"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Flask Backend
+  backend:
+    build: ./backend
+    container_name: cloudops-backend
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      DB_HOST: database
+      DB_NAME: cloudops
+      DB_USER: cloudops
+      DB_PASSWORD: cloudops123
+      DB_PORT: 5432
+    depends_on:
+      database:
+        condition: service_healthy
+
+    
+  # React Frontend
+  frontend:
+    build: ./frontend
+    container_name: cloudops-frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    
+
+volumes:
+  postgres_data:
