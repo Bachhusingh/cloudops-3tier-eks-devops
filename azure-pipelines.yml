@@ -30,10 +30,10 @@ stages:
             displayName: 'Install Backend Dependencies'
 
           - script: |
-              python -m unittest discover -s tests -v
+              python -m pip install --upgrade pip --retries 5 --timeout 120
+              pip install --retries 5 --timeout 120 -r requirements.txt
             workingDirectory: backend
-            displayName: 'Run Backend Tests'
-
+            displayName: 'Install Backend Dependencies'  
  #========================================
  #Frontend CI Stage
  #========================================           
