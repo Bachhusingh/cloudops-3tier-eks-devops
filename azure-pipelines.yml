@@ -24,16 +24,12 @@ stages:
             displayName: 'Set Python Version'
 
           - script: |
-              python -m pip install --upgrade pip --retries 5 --timeout 120
-              pip install --index-url https://pypi.python.org/simple --retries 5 --timeout 120 -r requirements.txt
-            workingDirectory: $(Build.SourcesDirectory)/backend
-          
               echo "Testing PyPI connectivity..."
               curl -Iv --connect-timeout 15 https://pypi.org/simple/flask/
               echo "Testing alternate package index..."
               curl -Iv --connect-timeout 15 https://pypi.python.org/simple/flask/
-            displayName: 'Test Python Package Index Connectivity'            
-
+            workingDirectory: $(Build.SourcesDirectory)
+            displayName: 'Test Python Package Index Connectivity'
           - script: |
               python -m unittest discover -s tests -v
             workingDirectory: backend
