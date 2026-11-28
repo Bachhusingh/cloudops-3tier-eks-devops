@@ -24,10 +24,11 @@ stages:
             displayName: 'Set Python Version'
 
           - script: |
-              pip install --index-url https://pypi.org/simple --retries 5 --timeout 120 -r requirements.txt
-              workingDirectory: backend
-              displayName: 'Install Backend Dependencies' 
-
+              python -m pip install --upgrade pip --retries 5 --timeout 120
+              pip install --index-url https://pypi.python.org/simple --retries 5 --timeout 120 -r requirements.txt
+            workingDirectory: $(Build.SourcesDirectory)/backend
+            displayName: 'Install Backend Dependencies'
+            
           - script: |
               python -m unittest discover -s tests -v
             workingDirectory: backend
