@@ -24,16 +24,16 @@ stages:
             displayName: 'Set Python Version'
 
           - script: |
-              python -m pip install --upgrade pip
-              pip install -r requirements.txt
-            workingDirectory: backend
-            displayName: 'Install Backend Dependencies'
-
-          - script: |
               python -m pip install --upgrade pip --retries 5 --timeout 120
               pip install --retries 5 --timeout 120 -r requirements.txt
             workingDirectory: backend
-            displayName: 'Install Backend Dependencies'  
+            displayName: 'Install Backend Dependencies' 
+
+          - script: |
+              python -m unittest discover -s tests -v
+            workingDirectory: backend
+            displayName: 'Run Backend Tests'
+
  #========================================
  #Frontend CI Stage
  #========================================           
