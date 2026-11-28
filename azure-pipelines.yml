@@ -70,9 +70,14 @@ stages:
     jobs:
       - job: Build_Images
         displayName: 'Build Frontend and Backend Images'
+        pool:
+          name: Windows-Self-Hosted
+          demands:
+            - Agent.Name -equals BACHHU
         steps:
           - task: Docker@2
             displayName: 'Build Backend Image'
+            
             inputs:
               command: build
               Dockerfile: 'backend/Dockerfile'
