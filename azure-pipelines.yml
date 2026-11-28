@@ -15,26 +15,30 @@ stages:
   - stage: Backend_CI
     displayName: 'Backend CI'
     jobs:
-      - job: Backend_Tests
-        displayName: 'Run Backend Unit Tests'
-        steps:
-          - task: UsePythonVersion@0
-            inputs:
-              versionSpec: '3.12'
-            displayName: 'Set Python Version'
+    - job: Backend_Tests
+      displayName: 'Run Backend Unit Tests'
+      pool:
+        name: Windows-Self-Hosted
+        demands:
+          - Agent.Name -equals BACHHU
+      steps:
+        - script: |
+            python -m pip install --upgrade pip
+            pip install -r requirements.txt
+          workingDirectory: $(Build.SourcesDirectory)\backend
+          displayName: 'Install Backend Dependencies'
 
-          - script: |
-              python -m pip install --upgrade pip
-              pip install -r requirements.txt
-            workingDirectory: $(Build.SourcesDirectory)\backend
-            displayName: 'Install Backend Dependencies'
+        - script: |
+            python -m unittest discover -s tests -v
+          workingDirectory: $(Build.SourcesDirectory)\backend
+          displayName: 'Run Backend Tests' 
+          
 
-          - script: |
-              python -m unittest discover -s tests -v
-            workingDirectory: $(Build.SourcesDirectory)\backend
-            displayName: 'Run Backend Tests'
- #========================================
- #Frontend CI Stage
+
+
+
+#========================================
+    #Frontend CI Stage
  #========================================           
 
   - stage: Frontend_CI
