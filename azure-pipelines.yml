@@ -24,17 +24,15 @@ stages:
             displayName: 'Set Python Version'
 
           - script: |
-              echo "Testing PyPI connectivity..."
-              curl -Iv --connect-timeout 15 https://pypi.org/simple/flask/
-              echo "Testing alternate package index..."
-              curl -Iv --connect-timeout 15 https://pypi.python.org/simple/flask/
-            workingDirectory: $(Build.SourcesDirectory)
-            displayName: 'Test Python Package Index Connectivity'
+              python -m pip install --upgrade pip
+              pip install -r requirements.txt
+            workingDirectory: $(Build.SourcesDirectory)\backend
+            displayName: 'Install Backend Dependencies'
+
           - script: |
               python -m unittest discover -s tests -v
-            workingDirectory: backend
+            workingDirectory: $(Build.SourcesDirectory)\backend
             displayName: 'Run Backend Tests'
-
  #========================================
  #Frontend CI Stage
  #========================================           
@@ -55,7 +53,7 @@ stages:
               npm install
               npm run lint
               npm run build
-            workingDirectory: frontend
+            workingDirectory: $(Build.SourcesDirectory)\frontend
             displayName: 'Install, Lint and Build Frontend'
 #========================================
 #Docker Build Stage
