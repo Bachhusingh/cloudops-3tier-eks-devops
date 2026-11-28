@@ -155,7 +155,7 @@ stages:
       - job: Code_Quality
         displayName: 'Analyze Backend and Frontend'
         pool:
-          name: Windows-Self-Hosted1
+          name: Windows-Self-Hosted
           demands:
             - Agent.Name -equals BACHHU
         steps:
