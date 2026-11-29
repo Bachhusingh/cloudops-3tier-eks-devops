@@ -1,4 +1,3 @@
-
 # Build stage
 FROM node:22-alpine AS build
 
@@ -14,6 +13,11 @@ RUN npm run build
 
 # Production stage
 FROM nginx:alpine
+
+# Update Alpine OS packages to include available security fixes
+RUN apk update \
+    && apk upgrade --no-cache \
+    && rm -rf /var/cache/apk/*
 
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 
