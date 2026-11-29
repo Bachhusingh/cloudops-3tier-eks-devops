@@ -176,19 +176,15 @@ stages:
               configMode: 'manual'
               cliProjectKey: 'cloudops-3tier'
               cliProjectName: 'CloudOps 3-Tier'
-              cliSources:  'backend/app,frontend/src'
+              cliSources:  '.'
               extraProperties: |
-                sonar.projectKey=cloudops-3tier
-                sonar.projectName=CloudOps 3-Tier
                 sonar.projectVersion=1.0
-                sonar.tests=backend/tests
-
+                sonar.scanner.metadataFilePath=$(Agent.TempDirectory)/report-task.txt
                 sonar.sources=backend/app,frontend/src
                 sonar.tests=backend/tests
-
                 sonar.exclusions=**/node_modules/**,**/dist/**,**/__pycache__/**,**/.venv/**,**/coverage/**,**/*.lock
-
-                sonar.sourceEncoding=UTF-8
+                sonar.scm.disabled=true
+               
           - task: SonarQubeAnalyze@8
             displayName: 'Run SonarQube Analysis'
 
