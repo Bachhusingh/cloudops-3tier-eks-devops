@@ -109,52 +109,46 @@ stages:
 #========================================
 #Trivy Scan Stage
 #========================================
+  - stage: Trivy_Security_Scan
+    displayName: 'Trivy Security Scan'
+    dependsOn: Docker_Build
+    jobs:
+      - job: Image_Security_Scan
+        displayName: 'Scan Docker Images'
+        
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - task: DownloadPipelineArtifact@2
+            displayName: 'Download Docker Images'
+            inputs:
+              artifact: 'docker-images'
+              path: '$(Pipeline.Workspace)/docker-images'
+          - script: |
+              sudo apt-get update
+              sudo apt-get install -y wget
+              wget -qO- https://aquasecurity.github.io/trivy-repo/deb/public.key | sudo gpg --dearmor -o /usr/share/keyrings/trivy.gpg
+              echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb generic main" | sudo tee /etc/apt/sources.list.d/trivy.list
+              sudo apt-get update
+              sudo apt-get install -y trivy
+              trivy --version
+            displayName: 'Install Trivy'
+          - script: |
+              set +e
 
+              trivy image --input "$(Pipeline.Workspace)/docker-images/backend.tar" --severity CRITICAL --exit-code 1
+              BACKEND_STATUS=$?
 
+              trivy image --input "$(Pipeline.Workspace)/docker-images/frontend.tar" --severity CRITICAL --exit-code 1
+              FRONTEND_STATUS=$?
 
-- stage: Trivy_Security_Scan
-  displayName: 'Trivy Security Scan'
-  dependsOn: Docker_Build
-  jobs:
-    - job: Image_Security_Scan
-      displayName: 'Scan Docker Images'
-      pool:
-        vmImage: 'ubuntu-latest'
+              if [ "$BACKEND_STATUS" -ne 0 ] || [ "$FRONTEND_STATUS" -ne 0 ]; then
+                echo "Security scan failed. Check both image reports."
+                exit 1
+              fi
 
-      steps:
-        - task: DownloadPipelineArtifact@2
-          displayName: 'Download Docker Images'
-          inputs:
-            artifact: 'docker-images'
-            path: '$(Pipeline.Workspace)/docker-images'
-
-        - script: |
-            sudo apt-get update
-            sudo apt-get install -y wget gnupg
-            wget -qO- https://aquasecurity.github.io/trivy-repo/deb/public.key | sudo gpg --dearmor -o /usr/share/keyrings/trivy.gpg
-            echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb generic main" | sudo tee /etc/apt/sources.list.d/trivy.list
-            sudo apt-get update
-            sudo apt-get install -y trivy
-            trivy --version
-          displayName: 'Install Trivy'
-
-        - script: |
-            set +e
-
-            trivy image --input "$(Pipeline.Workspace)/docker-images/backend.tar" --severity CRITICAL --exit-code 1
-            BACKEND_STATUS=$?
-
-            trivy image --input "$(Pipeline.Workspace)/docker-images/frontend.tar" --severity CRITICAL --exit-code 1
-            FRONTEND_STATUS=$?
-
-            if [ "$BACKEND_STATUS" -ne 0 ] || [ "$FRONTEND_STATUS" -ne 0 ]; then
-              echo "Security scan failed. Check both image reports."
-              exit 1
-            fi
-
-            echo "Both image scans passed the CRITICAL vulnerability gate."
-          displayName: 'Scan Backend and Frontend Images'
-
+              echo "Both image scans passed the CRITICAL vulnerability gate."
+            displayName: 'Scan Backend and Frontend Images'
 
 #========================================
 #SonarQube Analysis Stage
