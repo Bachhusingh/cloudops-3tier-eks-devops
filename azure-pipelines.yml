@@ -125,8 +125,8 @@ stages:
               path: '$(Pipeline.Workspace)/docker-images'
 
           - script: |
-              docker load -i $(Pipeline.Workspace)/docker-images/backend.tar
-              docker load -i $(Pipeline.Workspace)/docker-images/frontend.tar
+              trivy image --input "$(Pipeline.Workspace)/docker-images/backend.tar" --severity CRITICAL --exit-code 1
+              trivy image --input "$(Pipeline.Workspace)/docker-images/frontend.tar" --severity CRITICAL --exit-code 1
             displayName: 'Load Docker Images'
 
           - script: |
