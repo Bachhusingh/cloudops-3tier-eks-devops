@@ -177,7 +177,14 @@ stages:
             displayName: 'Debug Pipeline Branch Variables'
 
 
-
+          - powershell: |
+              Get-ChildItem Env: |
+                Where-Object {
+                  $_.Name -match 'SONAR|BRANCH|BUILD_SOURCE'
+                } |
+                Sort-Object Name |
+                Format-Table -AutoSize
+            displayName: 'Check SonarQube Environment Variables'
 
           - task: SonarQubePrepare@8
             displayName: 'Prepare SonarQube Analysis'
