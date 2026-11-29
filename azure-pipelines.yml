@@ -167,7 +167,18 @@ stages:
             - Agent.Name -equals BACHHU
         steps:
           - checkout: self
-            fetchDepth: 0        
+            fetchDepth: 0   
+            
+          - powershell: |
+              Write-Host "Build.SourceBranch = $(Build.SourceBranch)"
+              Write-Host "Build.SourceBranchName = $(Build.SourceBranchName)"
+              Write-Host "Build.Reason = $(Build.Reason)"
+              Write-Host "Build.Repository.Provider = $(Build.Repository.Provider)"
+            displayName: 'Debug Pipeline Branch Variables'
+
+
+
+
           - task: SonarQubePrepare@8
             displayName: 'Prepare SonarQube Analysis'
             inputs:
@@ -184,7 +195,7 @@ stages:
                 sonar.tests=backend/tests
                 sonar.exclusions=**/node_modules/**,**/dist/**,**/__pycache__/**,**/.venv/**,**/coverage/**,**/*.lock
                 sonar.scm.disabled=true
-               
+
           - task: SonarQubeAnalyze@8
             displayName: 'Run SonarQube Analysis'
 
