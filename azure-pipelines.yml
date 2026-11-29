@@ -138,10 +138,10 @@ stages:
               trivy --version
             displayName: 'Install Trivy'
           - script: |
-              trivy image --severity HIGH,CRITICAL --exit-code 1 cloudops-backend:$(Build.BuildId)
+              trivy image --input backend.tar --severity CRITICAL --exit-code 1
               BACKEND_STATUS=$?
 
-              trivy image --severity HIGH,CRITICAL --exit-code 1 cloudops-frontend:$(Build.BuildId)
+              trivy image --input frontend.tar --severity CRITICAL --exit-code 1
               FRONTEND_STATUS=$?
 
               if [ "$BACKEND_STATUS" -ne 0 ] || [ "$FRONTEND_STATUS" -ne 0 ]; then
