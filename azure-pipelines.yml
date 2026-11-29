@@ -190,6 +190,7 @@ stages:
               cliSources:  '.'
               extraProperties: |
                 sonar.projectVersion=1.0
+                sonar.verbose=true
                 sonar.scanner.metadataFilePath=$(Agent.TempDirectory)/report-task.txt
                 sonar.sources=backend/app,frontend/src
                 sonar.tests=backend/tests
