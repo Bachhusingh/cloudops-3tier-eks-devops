@@ -1,11 +1,11 @@
+
 trigger:
   branches:
     include:
       - master
   paths:
-        include:
-          - terraform/**
-
+    include:
+      - terraform/**
 
 pool:
   name: Windows-Self-Hosted
@@ -15,113 +15,123 @@ pool:
 variables:
   - group: aws-eks-lab
   - name: AWS_DEFAULT_REGION
-    value: 'ap-southeast-1'
+    value: ap-southeast-1
   - name: TF_WORKING_DIR
     value: terraform/environments/dev
 
- #========================================
-  #Terraform Stage
-  #========================================
+# ========================================
+# Terraform Infrastructure Pipeline
+# ========================================
 
 stages:
-    - stage: Terraform_Plan
-      displayName: 'Terraform Plan'
-      jobs:
-        - job: Terraform_Plan
-          displayName: 'Run Terraform Plan'
-          steps:
-            - checkout: self
-              
-            - powershell: |
-                terraform -version
-                terraform fmt -check -recursive
-                if ($LASTEXITCODE -ne 0) {
-                    Write-Error "Terraform formatting check failed."
-                    exit 1
-                }
 
-                env:
-                  AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
-                  AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
-                  AWS_DEFAULT_REGION: $(AWS_DEFAULT_REGION)
+# ========================================
+# Stage 1: Terraform Plan
+# ========================================
 
-                
+- stage: Terraform_Plan
+  displayName: 'Terraform Plan'
 
-                terraform init
-                if ($LASTEXITCODE -ne 0) {
-                    Write-Error "Terraform initialization failed."
-                    exit 1
-                }
+  jobs:
+  - job: Terraform_Plan
+    displayName: 'Run Terraform Plan'
 
-                terraform validate
-                if ($LASTEXITCODE -ne 0) {
-                    Write-Error "Terraform validation failed."
-                    exit 1
-                }
+    steps:
+    - checkout: self
 
-                terraform plan -out=tfplan
-                if ($LASTEXITCODE -ne 0) {
-                    Write-Error "Terraform plan failed."
-                    exit 1
-                }
-                displayName: Terraform Init, Validate, and Plan
+    - powershell: |
+        terraform version
 
-                - task: PublishPipelineArtifact@1
-                  inputs:
-                    targetPath: '$(TF_WORKING_DIR)/tfplan'
-                    artifactName: 'tfplan'
-                  displayName: 'Publish Terraform Plan Artifact'
+        terraform fmt -check -recursive
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "Terraform formatting check failed."
+            exit 1
+        }
 
-        - stage: Terraform_Apply
-          displayName: 'Terraform Apply'
-          dependsOn: Terraform_Plan
-          condition: succeeded()
-          jobs:
-            - job: Approval
-              displayName: 'Manual Approval for Terraform Apply'
-              steps:
-                - task: manualValidation@1
-                  inputs:
-                    notifyUsers: ''
-                    instructions: 'Please review the Terraform plan and approve to proceed with the apply.'
-                    onTimeout: 'reject'
+        terraform init
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "Terraform initialization failed."
+            exit 1
+        }
 
-            - job: Terraform_Apply
-              dependsOn: Approval
-              displayName: 'Run Terraform Apply'
-              steps:
-                - checkout: self
-                  
-                - task: DownloadPipelineArtifact@2
-                  inputs:
-                    artifactName: 'tfplan'
-                    Path: '$(Pipeline.Workspace)/tfplan'
-                  displayName: 'Download Terraform Plan Artifact'
+        terraform validate
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "Terraform validation failed."
+            exit 1
+        }
 
-                - powershell: |
-                    terraform init
-                    if ($LASTEXITCODE -ne 0) {
-                        Write-Error "Terraform initialization failed."
-                        exit 1
-                    }
+        terraform plan -out=tfplan
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "Terraform plan failed."
+            exit 1
+        }
+      workingDirectory: '$(TF_WORKING_DIR)'
+      displayName: 'Terraform Init, Validate, and Plan'
+      env:
+        AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+        AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
+        AWS_DEFAULT_REGION: $(AWS_DEFAULT_REGION)
 
-                    env:
-                      AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
-                      AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
-                      AWS_DEFAULT_REGION: $(AWS_DEFAULT_REGION)
+    - task: PublishPipelineArtifact@1
+      displayName: 'Publish Terraform Plan Artifact'
+      inputs:
+        targetPath: '$(TF_WORKING_DIR)/tfplan'
+        artifact: 'tfplan'
 
-                    terraform apply -auto-approve $(Pipeline.Workspace)/tfplan/tfplan
-                    if ($LASTEXITCODE -ne 0) {
-                        Write-Error "Terraform apply failed."
-                        exit 1
-                    }
-                    workingDirectory: '$(TF_WORKING_DIR)'
-                    displayName: Apply approved Terraform Plan
+# ========================================
+# Stage 2: Terraform Apply
+# ========================================
 
-                    
-                
+- stage: Terraform_Apply
+  displayName: 'Terraform Apply'
+  dependsOn: Terraform_Plan
+  condition: succeeded()
 
+  jobs:
 
+  # Manual Approval
+  - job: Approval
+    displayName: 'Manual Approval for Terraform Apply'
+    pool: server
+    timeoutInMinutes: 1440
 
+    steps:
+    - task: ManualValidation@1
+      timeoutInMinutes: 1440
+      inputs:
+        notifyUsers: ''
+        instructions: 'Please review the Terraform plan artifact and approve to proceed with infrastructure creation.'
+        onTimeout: reject
 
-             
+  # Apply Approved Plan
+  - job: Terraform_Apply
+    dependsOn: Approval
+    displayName: 'Run Terraform Apply'
+
+    steps:
+    - checkout: self
+
+    - task: DownloadPipelineArtifact@2
+      displayName: 'Download Terraform Plan Artifact'
+      inputs:
+        artifact: 'tfplan'
+        path: '$(Pipeline.Workspace)/tfplan'
+
+    - powershell: |
+        terraform init
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "Terraform initialization failed."
+            exit 1
+        }
+
+        terraform apply -auto-approve "$(Pipeline.Workspace)/tfplan/tfplan"
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "Terraform apply failed."
+            exit 1
+        }
+      workingDirectory: '$(TF_WORKING_DIR)'
+      displayName: 'Apply Approved Terraform Plan'
+      env:
+        AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+        AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
+        AWS_DEFAULT_REGION: $(AWS_DEFAULT_REGION)
