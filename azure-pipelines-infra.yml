@@ -23,7 +23,7 @@ variables:
   #Terraform Stage
   #========================================
 
-   stages:
+stages:
     - stage: Terraform_Plan
       displayName: 'Terraform Plan'
       jobs:
