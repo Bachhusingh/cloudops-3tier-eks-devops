@@ -4,6 +4,12 @@ trigger:
     include:
       - master
 
+variables: 
+  - group: aws-eks-lab
+  - name: AWS_DEFAULT_REGION
+    value: ap-southeast-1
+        
+
 pool:
   vmImage: 'ubuntu-latest'
 
@@ -211,3 +217,93 @@ stages:
             displayName: 'Publish Quality Gate Result'
             inputs:
               pollingTimeoutSec: '300'            
+
+
+#========================================
+# ECR Push Stage
+#========================================
+
+  - stage: ECR_Push
+    displayName: 'Push Docker Images to AWS ECR'
+    dependsOn:
+      - Trivy_Security_Scan
+      - SonarQube_Analysis
+    condition: succeeded()
+
+    jobs:
+      - job: Push_Images
+        displayName: 'Push Backend and Frontend to ECR'
+
+        pool:
+          name: Windows-Self-Hosted
+          demands:
+            - Agent.Name -equals BACHHU
+
+        steps:
+          - checkout: self
+
+          - task: DownloadPipelineArtifact@2
+            displayName: 'Download Docker Images'
+            inputs:
+              artifact: 'docker-images'
+              path: '$(Pipeline.Workspace)/docker-images'
+
+          - powershell: |
+              $ErrorActionPreference = "Stop"
+
+              Write-Host "Checking AWS identity..."
+              aws sts get-caller-identity
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw "AWS authentication failed."
+              }
+
+              $AccountId = aws sts get-caller-identity --query Account --output text
+
+              $Registry = "$AccountId.dkr.ecr.$env:AWS_DEFAULT_REGION.amazonaws.com"
+
+              Write-Host "ECR Registry: $Registry"
+
+              Write-Host "Logging in to AWS ECR..."
+              aws ecr get-login-password --region $env:AWS_DEFAULT_REGION |
+                  docker login --username AWS --password-stdin $Registry
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw "ECR login failed."
+              }
+
+              Write-Host "Loading Docker images..."
+              docker load -i "$(Pipeline.Workspace)/docker-images/backend.tar"
+              docker load -i "$(Pipeline.Workspace)/docker-images/frontend.tar"
+
+              $BackendImage = "$Registry/<BACKEND_ECR_REPOSITORY>:$(Build.BuildId)"
+              $FrontendImage = "$Registry/<FRONTEND_ECR_REPOSITORY>:$(Build.BuildId)"
+
+              Write-Host "Tagging backend image..."
+              docker tag cloudops-backend:$(Build.BuildId) $BackendImage
+
+              Write-Host "Tagging frontend image..."
+              docker tag cloudops-frontend:$(Build.BuildId) $FrontendImage
+
+              Write-Host "Pushing backend image..."
+              docker push $BackendImage
+              if ($LASTEXITCODE -ne 0) {
+                  throw "Backend image push failed."
+              }
+
+              Write-Host "Pushing frontend image..."
+              docker push $FrontendImage
+              if ($LASTEXITCODE -ne 0) {
+                  throw "Frontend image push failed."
+              }
+
+              Write-Host "Both images pushed successfully."
+              Write-Host $BackendImage
+              Write-Host $FrontendImage
+
+            displayName: 'Authenticate, Tag and Push Images to ECR'
+
+            env:
+              AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+              AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
+              AWS_DEFAULT_REGION: $(AWS_DEFAULT_REGION)              
