@@ -72,7 +72,7 @@ stages:
                     artifactName: 'tfplan'
                   displayName: 'Publish Terraform Plan Artifact'
 
-    - stage: Terraform_Apply
+        - stage: Terraform_Apply
           displayName: 'Terraform Apply'
           dependsOn: Terraform_Plan
           condition: succeeded()
