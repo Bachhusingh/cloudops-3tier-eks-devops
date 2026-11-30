@@ -2,7 +2,7 @@ trigger:
   branches:
     include:
       - master
-      paths:
+  paths:
         include:
           - terraform/**
 
@@ -23,7 +23,7 @@ variables:
   #Terraform Stage
   #========================================
 
-  stages:
+   stages:
     - stage: Terraform_Plan
       displayName: 'Terraform Plan'
       jobs:
