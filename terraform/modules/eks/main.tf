@@ -24,7 +24,7 @@ resource "aws_eks_node_group" "main" {
   node_role_arn   = var.node_role_arn
   subnet_ids      = var.private_subnet_ids
 
-  instance_types = ["t3.micro"]
+  instance_types = ["t3.small"]
   capacity_type  = "ON_DEMAND"
 
   scaling_config {
