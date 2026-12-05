@@ -7,7 +7,7 @@ trigger:
 variables: 
   - group: aws-eks-lab
   - name: AWS_DEFAULT_REGION
-    value: ap-southeast-1
+    value: ap-south-1
         
 
 pool:
@@ -276,8 +276,8 @@ stages:
               docker load -i "$(Pipeline.Workspace)/docker-images/backend.tar"
               docker load -i "$(Pipeline.Workspace)/docker-images/frontend.tar"
 
-              $BackendImage = "$Registry/<BACKEND_ECR_REPOSITORY>:$(Build.BuildId)"
-              $FrontendImage = "$Registry/<FRONTEND_ECR_REPOSITORY>:$(Build.BuildId)"
+              $BackendImage = "$Registry/cloudops-backend:$(Build.BuildId)"
+              $FrontendImage = "$Registry/cloudops-frontend:$(Build.BuildId)"
 
               Write-Host "Tagging backend image..."
               docker tag cloudops-backend:$(Build.BuildId) $BackendImage
@@ -302,6 +302,88 @@ stages:
               Write-Host $FrontendImage
 
             displayName: 'Authenticate, Tag and Push Images to ECR'
+
+            env:
+              AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+              AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
+              AWS_DEFAULT_REGION: $(AWS_DEFAULT_REGION)
+
+
+#========================================
+# EKS Deployment Stage
+#========================================
+
+  - stage: EKS_Deploy
+    displayName: 'Deploy Application to AWS EKS'
+    dependsOn: ECR_Push
+    condition: succeeded()
+
+    jobs:
+      - job: Deploy_To_EKS
+        displayName: 'Deploy CloudOps Application'
+
+        pool:
+          name: Windows-Self-Hosted
+          demands:
+            - Agent.Name -equals BACHHU
+
+        steps:
+          - checkout: self
+
+          - powershell: |
+              $ErrorActionPreference = "Stop"
+
+              Write-Host "Configuring EKS access..."
+
+              aws eks update-kubeconfig `
+                --region $env:AWS_DEFAULT_REGION `
+                --name cloudops-dev-eks
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw "EKS kubeconfig update failed."
+              }
+
+              Write-Host "Checking EKS connection..."
+
+              kubectl get nodes
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw "EKS connection failed."
+              }
+
+              Write-Host "Deploying Helm chart..."
+
+              helm upgrade --install cloudops "$(Build.SourcesDirectory)\cloudops" `
+                --namespace cloudops `
+                --create-namespace `
+                --set images.backend.tag="$(Build.BuildId)" `
+                --set images.frontend.tag="$(Build.BuildId)"
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw "Helm deployment failed."
+              }
+
+              Write-Host "Waiting for backend rollout..."
+
+              kubectl rollout status deployment/backend -n cloudops --timeout=300s
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw "Backend rollout failed."
+              }
+
+              Write-Host "Waiting for frontend rollout..."
+
+              kubectl rollout status deployment/frontend -n cloudops --timeout=300s
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw "Frontend rollout failed."
+              }
+
+              Write-Host "Deployment completed successfully."
+
+              kubectl get pods -n cloudops
+
+            displayName: 'Deploy to EKS using Helm'
 
             env:
               AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
