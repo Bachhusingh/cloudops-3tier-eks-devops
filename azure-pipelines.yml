@@ -249,24 +249,29 @@ stages:
               path: '$(Pipeline.Workspace)/docker-images'
 
           - powershell: |
+     
               $ErrorActionPreference = "Stop"
 
               Write-Host "Checking AWS identity..."
-              aws sts get-caller-identity
+              $AccountId = aws sts get-caller-identity --query Account --output text
 
-              if ($LASTEXITCODE -ne 0) {
+              if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($AccountId)) {
                   throw "AWS authentication failed."
               }
-
-              $AccountId = aws sts get-caller-identity --query Account --output text
 
               $Registry = "$AccountId.dkr.ecr.$env:AWS_DEFAULT_REGION.amazonaws.com"
 
               Write-Host "ECR Registry: $Registry"
 
-              Write-Host "Logging in to AWS ECR..."
-              aws ecr get-login-password --region $env:AWS_DEFAULT_REGION |
-                  docker login --username AWS --password-stdin $Registry
+              Write-Host "Retrieving ECR password..."
+              $EcrPassword = aws ecr get-login-password --region $env:AWS_DEFAULT_REGION
+
+              if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($EcrPassword)) {
+                  throw "Failed to retrieve ECR password."
+              }
+
+              Write-Host "Logging in to ECR..."
+              $EcrPassword | docker login --username AWS --password-stdin $Registry
 
               if ($LASTEXITCODE -ne 0) {
                   throw "ECR login failed."
@@ -274,28 +279,28 @@ stages:
 
               Write-Host "Loading Docker images..."
               docker load -i "$(Pipeline.Workspace)/docker-images/backend.tar"
+              if ($LASTEXITCODE -ne 0) { throw "Backend image load failed." }
+
               docker load -i "$(Pipeline.Workspace)/docker-images/frontend.tar"
+              if ($LASTEXITCODE -ne 0) { throw "Frontend image load failed." }
 
               $BackendImage = "$Registry/cloudops-backend:$(Build.BuildId)"
               $FrontendImage = "$Registry/cloudops-frontend:$(Build.BuildId)"
 
-              Write-Host "Tagging backend image..."
+              Write-Host "Tagging images..."
               docker tag cloudops-backend:$(Build.BuildId) $BackendImage
+              if ($LASTEXITCODE -ne 0) { throw "Backend tagging failed." }
 
-              Write-Host "Tagging frontend image..."
               docker tag cloudops-frontend:$(Build.BuildId) $FrontendImage
+              if ($LASTEXITCODE -ne 0) { throw "Frontend tagging failed." }
 
-              Write-Host "Pushing backend image..."
+              Write-Host "Pushing backend..."
               docker push $BackendImage
-              if ($LASTEXITCODE -ne 0) {
-                  throw "Backend image push failed."
-              }
+              if ($LASTEXITCODE -ne 0) { throw "Backend push failed." }
 
-              Write-Host "Pushing frontend image..."
+              Write-Host "Pushing frontend..."
               docker push $FrontendImage
-              if ($LASTEXITCODE -ne 0) {
-                  throw "Frontend image push failed."
-              }
+              if ($LASTEXITCODE -ne 0) { throw "Frontend push failed." }
 
               Write-Host "Both images pushed successfully."
               Write-Host $BackendImage
