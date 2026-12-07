@@ -263,20 +263,16 @@ stages:
 
               Write-Host "ECR Registry: $Registry"
 
-              Write-Host "Retrieving ECR password..."
-              $EcrPassword = aws ecr get-login-password --region $env:AWS_DEFAULT_REGION
+                Write-Host "Authenticating with AWS ECR..."
 
-              if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($EcrPassword)) {
-                  throw "Failed to retrieve ECR password."
-              }
+                aws ecr get-login-password --region $env:AWS_DEFAULT_REGION |
+                    docker login --username AWS --password-stdin $Registry
 
-              Write-Host "Logging in to ECR..."
-              $EcrPassword | docker login --username AWS --password-stdin $Registry
+                if ($LASTEXITCODE -ne 0) {
+                    throw "ECR login failed. Check AWS credentials, region and Docker connectivity."
+                }
 
-              if ($LASTEXITCODE -ne 0) {
-                  throw "ECR login failed."
-              }
-
+                Write-Host "ECR authentication successful."
               Write-Host "Loading Docker images..."
               docker load -i "$(Pipeline.Workspace)/docker-images/backend.tar"
               if ($LASTEXITCODE -ne 0) { throw "Backend image load failed." }
