@@ -335,6 +335,84 @@ stages:
         steps:
           - checkout: self
 
+
+#================================
+# Helm Deployment Step
+#================================
+
+
+  steps:
+          - checkout: self
+
+          - task: HelmInstaller@1
+            displayName: 'Install Helm'
+            inputs:
+              helmVersionToInstall: 'latest'
+
+          - powershell: |
+              $ErrorActionPreference = "Stop"
+
+              Write-Host "Configuring EKS access..."
+
+              aws eks update-kubeconfig `
+                --region $env:AWS_DEFAULT_REGION `
+                --name cloudops-dev-eks
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw "EKS kubeconfig update failed."
+              }
+
+              Write-Host "Checking EKS connection..."
+
+              kubectl get nodes
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw "EKS connection failed."
+              }
+
+              Write-Host "Helm version:"
+              helm version
+
+              Write-Host "Deploying Helm chart..."
+
+              helm upgrade --install cloudops "$(Build.SourcesDirectory)\cloudops" `
+                --namespace cloudops `
+                --create-namespace `
+                --set images.backend.tag="$(Build.BuildId)" `
+                --set images.frontend.tag="$(Build.BuildId)"
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw "Helm deployment failed."
+              }
+
+              Write-Host "Waiting for backend rollout..."
+
+              kubectl rollout status deployment/backend -n cloudops --timeout=300s
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw "Backend rollout failed."
+              }
+
+              Write-Host "Waiting for frontend rollout..."
+
+              kubectl rollout status deployment/frontend -n cloudops --timeout=300s
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw "Frontend rollout failed."
+              }
+
+              Write-Host "Deployment completed successfully."
+
+              kubectl get pods -n cloudops
+
+            displayName: 'Deploy to EKS using Helm'
+
+            env:
+              AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+              AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
+              AWS_DEFAULT_REGION: $(AWS_DEFAULT_REGION)
+
+
           - powershell: |
               $ErrorActionPreference = "Stop"
 
@@ -387,6 +465,8 @@ stages:
               Write-Host "Deployment completed successfully."
 
               kubectl get pods -n cloudops
+
+
 
             displayName: 'Deploy to EKS using Helm'
 
