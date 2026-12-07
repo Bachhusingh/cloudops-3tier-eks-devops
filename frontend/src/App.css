@@ -10,7 +10,7 @@ h1 {
 }
 
 form {
-  background: #f3f4f6;
+  background: #0ae4e1;
   padding: 20px;
   border-radius: 8px;
   margin-bottom: 30px;
@@ -21,14 +21,14 @@ textarea {
   width: 100%;
   padding: 10px;
   margin-top: 10px;
-  border: 1px solid #ccc;
+  border: 1px solid #2413e6;
   border-radius: 5px;
   box-sizing: border-box;
 }
 
 button {
   background: #2563eb;
-  color: white;
+  color: rgb(221, 16, 16);
   padding: 10px 20px;
   border: none;
   border-radius: 5px;
@@ -40,7 +40,7 @@ button:hover {
 }
 
 li {
-  background: #f9fafb;
+  background: #ebdd0c;
   padding: 15px;
   margin-bottom: 10px;
   border-radius: 5px;
