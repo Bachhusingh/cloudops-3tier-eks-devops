@@ -339,9 +339,6 @@ stages:
 #================================
 # Helm Deployment Step
 #================================
-        
-        steps:
-          - checkout: self
 
           - task: HelmInstaller@1
             displayName: 'Install Helm'
