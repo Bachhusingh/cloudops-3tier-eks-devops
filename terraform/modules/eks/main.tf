@@ -8,7 +8,7 @@ resource "aws_eks_cluster" "main" {
     subnet_ids              = concat(var.private_subnet_ids, var.public_subnet_ids)
     endpoint_private_access = true
     endpoint_public_access  = true
-    public_access_cidrs     = ["27.7.94.194/32"]
+    public_access_cidrs     = ["115.99.170.205/32"]
   }
 
   tags = {
