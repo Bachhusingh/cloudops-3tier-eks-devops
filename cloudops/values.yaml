@@ -27,7 +27,7 @@ database:
 
 service:
   frontend:
-    type: LoadBalancer
+    type: ClusterIP
     port: 80
   backend:
     type: ClusterIP
