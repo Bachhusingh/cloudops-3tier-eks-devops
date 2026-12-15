@@ -4,9 +4,16 @@ import os
 import psycopg
 from psycopg.rows import dict_row
 from flask import Flask, jsonify, request
+from prometheus_flask_exporter import PrometheusMetrics
 
 app = Flask(__name__)
+metrics = PrometheusMetrics(app)
 
+metrics.info(
+    "cloudops_app_info",
+    "CloudOps Application Information",
+    version="1.0.0"
+)
 
 def get_db_connection():
     return psycopg.connect(
@@ -65,6 +72,5 @@ def create_task():
 
     return jsonify(task), 201
 
-
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    app.run(host="0.0.0.0", port=5000, debug=False)

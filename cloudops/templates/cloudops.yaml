@@ -96,11 +96,16 @@ spec:
 
 ---
 # Backend Service
+# Backend Service
 apiVersion: v1
 kind: Service
 metadata:
   name: backend
   namespace: cloudops
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "5000"
+    prometheus.io/path: "/metrics"
 spec:
   selector:
     app: backend
